@@ -53,6 +53,32 @@
     .stat.green .value { color: var(--green); }
     .stat.yellow .value { color: var(--yellow); }
     .stat.red .value { color: var(--red); }
+    .table-card { margin-top: 24px; padding: 0; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th {
+      text-align: left;
+      padding: 14px 16px;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--border);
+    }
+    td { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+    .pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .pill.green { color: var(--green); background: rgba(34, 197, 94, 0.12); }
+    .pill.yellow { color: var(--yellow); background: rgba(234, 179, 8, 0.12); }
+    .pill.red { color: var(--red); background: rgba(239, 68, 68, 0.12); }
+    .muted { color: var(--muted); }
   </style>
 </head>
 <body>
@@ -64,11 +90,26 @@
     </div>
   </header>
   <main>
-      <section class="cards">
+    <section class="cards">
       <div class="card stat"><span class="label">Total certificates</span><span class="value" id="total">–</span></div>
       <div class="card stat green"><span class="label">Healthy</span><span class="value" id="green">–</span></div>
       <div class="card stat yellow"><span class="label">Expiring soon</span><span class="value" id="yellow">–</span></div>
       <div class="card stat red"><span class="label">Critical or expired</span><span class="value" id="red">–</span></div>
+    </section>
+    <section class="card table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>Namespace</th>
+            <th>Secret</th>
+            <th>Common name</th>
+            <th>Days left</th>
+            <th>Expires</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
     </section>
   </main>
   <script>
@@ -80,6 +121,32 @@
       document.getElementById("green").textContent = count("green");
       document.getElementById("yellow").textContent = count("yellow");
       document.getElementById("red").textContent = count("red");
+      const rows = document.getElementById("rows");
+      rows.replaceChildren();
+      for (const c of certs) {
+        const tr = document.createElement("tr");
+        const cells = [
+          null,
+          c.namespace,
+          c.name,
+          c.common_name,
+          c.days_left,
+          c.not_after.slice(0, 10),
+        ];
+        cells.forEach((value, i) => {
+          const td = document.createElement("td");
+          if (i === 0) {
+            const pill = document.createElement("span");
+            pill.className = "pill " + c.badge;
+            pill.textContent = c.badge === "red" ? (c.days_left < 0 ? "Expired" : "Critical") : c.badge === "yellow" ? "Expiring" : "Healthy";
+            td.appendChild(pill);
+          } else {
+            td.textContent = value;
+          }
+          tr.appendChild(td);
+        });
+        rows.appendChild(tr);
+      }
     }
     load();
   </script>
