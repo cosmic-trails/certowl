@@ -9,6 +9,7 @@ from cryptography.x509.oid import NameOID
 class CertInfo:
     common_name: str
     issuer: str
+    not_before: datetime
     not_after: datetime
     days_left: int
     fingerprint: str 
@@ -26,6 +27,7 @@ def parse_certificate(pem_data: bytes) -> CertInfo:
     return CertInfo(
         common_name=common_name,
         issuer=cert.issuer.rfc4514_string(),
+        not_before=cert.not_valid_before_utc,
         not_after=not_after,
         days_left=days_left,
         fingerprint=cert.fingerprint(hashes.SHA256()).hex(), 
