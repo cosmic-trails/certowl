@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime, timezone
-
+from cryptography.hazmat.primitives import hashes   # add next to the other imports
 from cryptography import x509
 from cryptography.x509.oid import NameOID
 
@@ -11,6 +11,7 @@ class CertInfo:
     issuer: str
     not_after: datetime
     days_left: int
+    fingerprint: str 
 
 
 def parse_certificate(pem_data: bytes) -> CertInfo:
@@ -27,6 +28,7 @@ def parse_certificate(pem_data: bytes) -> CertInfo:
         issuer=cert.issuer.rfc4514_string(),
         not_after=not_after,
         days_left=days_left,
+        fingerprint=cert.fingerprint(hashes.SHA256()).hex(), 
     )
 
 
