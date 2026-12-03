@@ -37,6 +37,22 @@
       border-radius: 12px;
       padding: 20px;
     }
+    :root {
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+    }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+    }
+    .stat { display: flex; flex-direction: column; gap: 6px; }
+    .stat .label { color: var(--muted); font-size: 13px; }
+    .stat .value { font-size: 36px; font-weight: 700; }
+    .stat.green .value { color: var(--green); }
+    .stat.yellow .value { color: var(--yellow); }
+    .stat.red .value { color: var(--red); }
   </style>
 </head>
 <body>
@@ -48,7 +64,24 @@
     </div>
   </header>
   <main>
-    <div class="card">Summary cards and table go here.</div>
+      <section class="cards">
+      <div class="card stat"><span class="label">Total certificates</span><span class="value" id="total">–</span></div>
+      <div class="card stat green"><span class="label">Healthy</span><span class="value" id="green">–</span></div>
+      <div class="card stat yellow"><span class="label">Expiring soon</span><span class="value" id="yellow">–</span></div>
+      <div class="card stat red"><span class="label">Critical or expired</span><span class="value" id="red">–</span></div>
+    </section>
   </main>
+  <script>
+    async function load() {
+      const res = await fetch("/api/certs");
+      const certs = await res.json();
+      const count = (b) => certs.filter((c) => c.badge === b).length;
+      document.getElementById("total").textContent = certs.length;
+      document.getElementById("green").textContent = count("green");
+      document.getElementById("yellow").textContent = count("yellow");
+      document.getElementById("red").textContent = count("red");
+    }
+    load();
+  </script>
 </body>
 </html>
