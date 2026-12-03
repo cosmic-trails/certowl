@@ -4,7 +4,8 @@ import os
 from fastapi import FastAPI, HTTPException
 from kubernetes import client
 from kubernetes.client.rest import ApiException
-
+from pathlib import Path
+from fastapi.responses import FileResponse
 from app.certs import badge
 from app.k8s_client import TLS_SELECTOR, extract_certs, list_tls_secrets, load_kube_config
 
@@ -58,3 +59,10 @@ def api_certs():
         }
         for ns, name, info in rows
     ]
+
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+@app.get("/", include_in_schema=False)
+def dashboard():
+    return FileResponse(STATIC_DIR / "index.html")
