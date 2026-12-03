@@ -52,6 +52,7 @@ def api_certs():
             "name": name,
             "common_name": info.common_name,
             "issuer": info.issuer,
+            "not_before": info.not_before.isoformat(),
             "not_after": info.not_after.isoformat(),
             "days_left": info.days_left,
             "badge": badge(info.days_left, WARN_DAYS, CRITICAL_DAYS),

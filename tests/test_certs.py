@@ -54,3 +54,8 @@ def test_cert_without_cn():
 def test_garbage_input_raises():
     with pytest.raises(ValueError):
         parse_certificate(b"this is not a certificate")
+
+def test_not_before_is_in_the_past():
+    info = parse_certificate(make_cert_pem("demo.example.com", 15))
+    assert info.not_before < info.not_after
+    assert 364 <= (datetime.datetime.now(datetime.timezone.utc) - info.not_before).days <= 365
