@@ -84,7 +84,13 @@
     .pill.yellow { color: var(--yellow); background: rgba(234, 179, 8, 0.12); }
     .pill.red { color: var(--red); background: rgba(239, 68, 68, 0.12); }
     .muted { color: var(--muted); }
-        .layout { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+    .pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+    .pager-controls { display: flex; align-items: center; gap: 10px; }
+    .pager select, .pager button { font: inherit; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); }
+    .pager button { cursor: pointer; }
+    .pager button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .pager button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .layout { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
     aside { background: var(--panel); border-right: 1px solid var(--border); padding: 22px 16px; }
     aside .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; }
     aside .brand .logo { font-size: 26px; }
@@ -133,13 +139,28 @@
         </thead>
         <tbody id="rows"></tbody>
       </table>
+      <div class="pager">
+        <span id="pageInfo">Showing – of –</span>
+        <div class="pager-controls">
+          <label>Rows per page
+            <select id="pageSize">
+              <option selected>5</option>
+              <option>10</option>
+              <option>25</option>
+              <option>50</option>
+            </select>
+          </label>
+          <button id="prevBtn" type="button">Previous</button>
+          <button id="nextBtn" type="button">Next</button>
+        </div>
+      </div>
     </section>
   </main>
   </div>
   </div>
   <script>
     let ALL = [];
-    const state = { status: "all", ns: "all" };
+    const state = { status: "all", ns: "all", page: 1, pageSize: 5 };
 
     const LABELS = { green: "Healthy", yellow: "Expiring", red: "Critical" };
     const label = (c) => (c.badge === "red" && c.days_left < 0 ? "Expired" : LABELS[c.badge]);
@@ -154,7 +175,12 @@
     function drawTable() {
       const rows = document.getElementById("rows");
       rows.replaceChildren();
-      for (const c of visible()) {
+      const list = visible();
+      const pages = Math.max(1, Math.ceil(list.length / state.pageSize));
+      state.page = Math.min(state.page, pages);
+      const start = (state.page - 1) * state.pageSize;
+      const slice = list.slice(start, start + state.pageSize);
+      for (const c of slice) {
         const tr = document.createElement("tr");
         const cells = [
           c.namespace,
@@ -177,17 +203,37 @@
         tr.appendChild(status);
         rows.appendChild(tr);
       }
+
+      const from = list.length === 0 ? 0 : start + 1;
+      const to = start + slice.length;
+      document.getElementById("pageInfo").textContent = `Showing ${from} to ${to} of ${list.length}`;
+      document.getElementById("prevBtn").disabled = state.page <= 1;
+      document.getElementById("nextBtn").disabled = state.page >= pages;
     }
     function setStatus(status) {
       state.status = status;
       document.querySelectorAll(".stat").forEach((el) => {
         el.classList.toggle("active", el.dataset.status === status);
       });
+      state.page = 1;
       drawTable();
     }
 
     document.querySelectorAll(".stat").forEach((el) => {
       el.addEventListener("click", () => setStatus(el.dataset.status));
+    });
+    document.getElementById("pageSize").addEventListener("change", (e) => {
+      state.pageSize = Number(e.target.value);
+      state.page = 1;
+      drawTable();
+    });
+    document.getElementById("prevBtn").addEventListener("click", () => {
+      state.page -= 1;
+      drawTable();
+    });
+    document.getElementById("nextBtn").addEventListener("click", () => {
+      state.page += 1;
+      drawTable();
     });
     async function load() {
       const res = await fetch("/api/certs");
