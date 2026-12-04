@@ -56,6 +56,11 @@
     .stat { cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
     .stat:hover { border-color: #c5d1ea; }
     .stat.active { border-color: var(--accent); box-shadow: 0 0 0 3px #e8f0ff; }
+    .stat { position: relative; }
+    .stat .info { margin-left: 6px; width: 16px; height: 16px; padding: 0; border: 1px solid var(--muted); border-radius: 50%; background: none; color: var(--muted); font: italic 700 11px/1 Georgia, serif; cursor: pointer; vertical-align: middle; }
+    .stat .info:hover { color: var(--accent); border-color: var(--accent); }
+    .popover { position: absolute; top: 44px; left: 16px; right: 16px; z-index: 5; padding: 8px 10px; border-radius: 8px; background: var(--text); color: #fff; font-size: 12px; line-height: 1.4; cursor: default; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
+    .popover[hidden] { display: none; }
     .table-card { margin-top: 24px; padding: 0; overflow: hidden; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th {
@@ -120,9 +125,9 @@
   <main>
     <section class="cards">
       <div class="card stat" data-status="all"><span class="label">Total certificates</span><span class="value" id="total">–</span></div>
-      <div class="card stat green" data-status="green"><span class="label">Healthy</span><span class="value" id="green">–</span></div>
-      <div class="card stat yellow" data-status="yellow"><span class="label">Expiring soon</span><span class="value" id="yellow">–</span></div>
-      <div class="card stat red" data-status="red"><span class="label">Critical or expired</span><span class="value" id="red">–</span></div>
+      <div class="card stat green" data-status="green"><span class="label">Healthy<button class="info" type="button" aria-label="What does Healthy mean?">i</button></span><span class="value" id="green">–</span><div class="popover" id="hint-green" hidden></div></div>
+      <div class="card stat yellow" data-status="yellow"><span class="label">Expiring soon<button class="info" type="button" aria-label="What does Expiring soon mean?">i</button></span><span class="value" id="yellow">–</span><div class="popover" id="hint-yellow" hidden></div></div>
+      <div class="card stat red" data-status="red"><span class="label">Critical or expired<button class="info" type="button" aria-label="What does Critical or expired mean?">i</button></span><span class="value" id="red">–</span><div class="popover" id="hint-red" hidden></div></div>
     </section>
     <section class="card table-card">
       <table>
@@ -222,6 +227,25 @@
     document.querySelectorAll(".stat").forEach((el) => {
       el.addEventListener("click", () => setStatus(el.dataset.status));
     });
+        function closePopovers() {
+      document.querySelectorAll(".popover").forEach((p) => (p.hidden = true));
+    }
+    document.querySelectorAll(".info").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const pop = btn.closest(".stat").querySelector(".popover");
+        const wasHidden = pop.hidden;
+        closePopovers();
+        pop.hidden = !wasHidden;
+      });
+    });
+    document.querySelectorAll(".popover").forEach((p) => {
+      p.addEventListener("click", (e) => e.stopPropagation());
+    });
+    document.addEventListener("click", closePopovers);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closePopovers();
+    });
     document.getElementById("pageSize").addEventListener("change", (e) => {
       state.pageSize = Number(e.target.value);
       state.page = 1;
@@ -238,6 +262,10 @@
     async function load() {
       const res = await fetch("/api/certs");
       ALL = await res.json();
+      const cfg = await (await fetch("/api/settings")).json();
+      document.getElementById("hint-green").textContent = `More than ${cfg.warning_days} days left`;
+      document.getElementById("hint-yellow").textContent = `${cfg.critical_days} to ${cfg.warning_days} days left`;
+      document.getElementById("hint-red").textContent = `Under ${cfg.critical_days} days left, or expired`;
       const count = (b) => ALL.filter((c) => c.badge === b).length;
       document.getElementById("total").textContent = ALL.length;
       document.getElementById("green").textContent = count("green");
