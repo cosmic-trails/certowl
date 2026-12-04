@@ -100,12 +100,13 @@
       <table>
         <thead>
           <tr>
-            <th>Status</th>
             <th>Namespace</th>
             <th>Secret</th>
             <th>Common name</th>
+            <th>Valid From</th>
+            <th>Valid Until</th>
             <th>Days left</th>
-            <th>Expires</th>
+            <th>Status</th>
           </tr>
         </thead>
         <tbody id="rows"></tbody>
@@ -126,25 +127,24 @@
       for (const c of certs) {
         const tr = document.createElement("tr");
         const cells = [
-          null,
           c.namespace,
           c.name,
           c.common_name,
-          c.days_left,
+          c.not_before.slice(0, 10),
           c.not_after.slice(0, 10),
+          c.days_left,
         ];
-        cells.forEach((value, i) => {
+        cells.forEach((value) => {
           const td = document.createElement("td");
-          if (i === 0) {
-            const pill = document.createElement("span");
-            pill.className = "pill " + c.badge;
-            pill.textContent = c.badge === "red" ? (c.days_left < 0 ? "Expired" : "Critical") : c.badge === "yellow" ? "Expiring" : "Healthy";
-            td.appendChild(pill);
-          } else {
-            td.textContent = value;
-          }
+          td.textContent = value;
           tr.appendChild(td);
         });
+        const status = document.createElement("td");
+        const pill = document.createElement("span");
+        pill.className = "pill " + c.badge;
+        pill.textContent = c.badge === "red" ? (c.days_left < 0 ? "Expired" : "Critical") : c.badge === "yellow" ? "Expiring" : "Healthy";
+        status.appendChild(pill);
+        tr.appendChild(status);
         rows.appendChild(tr);
       }
     }
