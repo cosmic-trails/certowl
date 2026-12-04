@@ -30,7 +30,7 @@
     header .logo { font-size: 28px; }
     header h1 { margin: 0; font-size: 20px; }
     header p { margin: 0; color: var(--muted); font-size: 13px; }
-    main { max-width: 1100px; margin: 0 auto; padding: 32px; }
+    main { padding: 20px 12px; }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -53,11 +53,11 @@
     .stat.green .value { color: var(--green); }
     .stat.yellow .value { color: var(--yellow); }
     .stat.red .value { color: var(--red); }
-    .table-card { margin-top: 24px; padding: 0; overflow-x: auto; }
+    .table-card { margin-top: 24px; padding: 0; overflow: hidden; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th {
       text-align: left;
-      padding: 14px 16px;
+      padding: 12px 10px;
       color: var(--muted);
       font-weight: 600;
       font-size: 12px;
@@ -65,7 +65,8 @@
       letter-spacing: 0.05em;
       border-bottom: 1px solid var(--border);
     }
-    td { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+    td { padding: 12px 10px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+    td:nth-child(4), td:nth-child(5), td:nth-child(6) { white-space: nowrap; }
     tr:last-child td { border-bottom: none; }
     tbody tr:hover { background: rgba(0, 0, 0, 0.03); }
     .pill {
@@ -74,21 +75,39 @@
       border-radius: 999px;
       font-size: 12px;
       font-weight: 600;
+      white-space: nowrap;
     }
     .pill.green { color: var(--green); background: rgba(34, 197, 94, 0.12); }
     .pill.yellow { color: var(--yellow); background: rgba(234, 179, 8, 0.12); }
     .pill.red { color: var(--red); background: rgba(239, 68, 68, 0.12); }
     .muted { color: var(--muted); }
+        .layout { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+    aside { background: var(--panel); border-right: 1px solid var(--border); padding: 22px 16px; }
+    aside .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 20px; }
+    aside .brand .logo { font-size: 26px; }
+    aside .brand h1 { margin: 0; font-size: 18px; }
+    aside .brand p { margin: 0; color: var(--muted); font-size: 12px; }
+    aside h3 { margin: 18px 8px 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    .content { min-width: 0; }
+    @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } aside { display: none; } }
   </style>
 </head>
 <body>
-  <header>
-    <span class="logo">🦉</span>
-    <div>
-      <h1>CertOwl</h1>
-      <p>Kubernetes TLS certificate watcher</p>
+  <div class="layout">
+  <aside>
+    <div class="brand">
+      <span class="logo">🦉</span>
+      <div>
+        <h1>CertOwl</h1>
+        <p>TLS certificate watcher</p>
+      </div>
     </div>
-  </header>
+    <h3>Status</h3>
+    <div id="navStatus"></div>
+    <h3>Namespaces</h3>
+    <div id="navNs"></div>
+  </aside>
+  <div class="content">
   <main>
     <section class="cards">
       <div class="card stat"><span class="label">Total certificates</span><span class="value" id="total">–</span></div>
@@ -113,6 +132,8 @@
       </table>
     </section>
   </main>
+  </div>
+  </div>
   <script>
     async function load() {
       const res = await fetch("/api/certs");
