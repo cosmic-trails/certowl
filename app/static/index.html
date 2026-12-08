@@ -102,6 +102,20 @@
     aside .brand h1 { margin: 0; font-size: 18px; }
     aside .brand p { margin: 0; color: var(--muted); font-size: 12px; }
     aside h3 { margin: 18px 8px 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+    aside { display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+    .nav { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; background: none; border: 0; padding: 9px 10px; border-radius: 8px; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; text-align: left; }
+    .nav:hover { background: var(--bg); }
+    .nav.active { background: #e8f0ff; color: var(--accent); font-weight: 600; }
+    .nav .left { display: flex; align-items: center; gap: 8px; }
+    .nav .chev { display: inline-block; width: 10px; font-size: 10px; color: var(--muted); transition: transform 0.15s; }
+    .nav.open .chev { transform: rotate(90deg); }
+    .nav .n { font-size: 12px; color: var(--muted); background: var(--bg); border-radius: 999px; padding: 1px 8px; }
+    .nav.active .n { background: #fff; color: var(--accent); }
+    .nav .soon { font-size: 11px; color: var(--muted); }
+    .nspanel { margin: 2px 0 6px 12px; padding-left: 8px; border-left: 2px solid var(--border); }
+    .nsfilter { width: 100%; margin: 4px 0 6px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; color: var(--text); background: var(--bg); }
+    .nslist { max-height: 260px; overflow-y: auto; }
+    .nspanel[hidden] { display: none; }
     .content { min-width: 0; }
     @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } aside { display: none; } }
   </style>
@@ -116,10 +130,19 @@
         <p>TLS certificate watcher</p>
       </div>
     </div>
-    <h3>Status</h3>
-    <div id="navStatus"></div>
-    <h3>Namespaces</h3>
-    <div id="navNs"></div>
+    <h3>Browse</h3>
+    <button class="nav active open" id="nsHead" type="button">
+      <span class="left"><span class="chev">&#9654;</span>Namespaces</span>
+      <span class="n" id="nsTotal">–</span>
+    </button>
+    <div class="nspanel" id="nsPanel">
+      <input class="nsfilter" id="nsq" type="search" placeholder="Filter namespaces...">
+      <div class="nslist" id="navNs"></div>
+    </div>
+    <h3>Investigate</h3>
+    <button class="nav" type="button"><span>Needs attention</span></button>
+    <button class="nav" type="button"><span>Domain Bindings</span><span class="soon">soon</span></button>
+    <button class="nav" type="button"><span>Settings</span></button>
   </aside>
   <div class="content">
   <main>
@@ -223,7 +246,37 @@
       state.page = 1;
       drawTable();
     }
+    
+    function drawNs() {
+      const box = document.getElementById("navNs");
+      box.replaceChildren();
+      const filter = document.getElementById("nsq").value.toLowerCase();
+      const add = (text, n, key) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "nav" + (state.ns === key ? " active" : "");
+        const name = document.createElement("span");
+        name.textContent = text;
+        const badge = document.createElement("span");
+        badge.className = "n";
+        badge.textContent = n;
+        btn.append(name, badge);
+        btn.addEventListener("click", () => setNs(key));
+        box.appendChild(btn);
+      };
+      if (!filter) add("All namespaces", ALL.length, "all");
+      [...new Set(ALL.map((c) => c.namespace))]
+        .sort()
+        .filter((n) => n.toLowerCase().includes(filter))
+        .forEach((n) => add(n, ALL.filter((c) => c.namespace === n).length, n));
+    }
 
+    function setNs(ns) {
+      state.ns = ns;
+      state.page = 1;
+      drawNs();
+      drawTable();
+    }
     document.querySelectorAll(".stat").forEach((el) => {
       el.addEventListener("click", () => setStatus(el.dataset.status));
     });
@@ -259,6 +312,13 @@
       state.page += 1;
       drawTable();
     });
+    document.getElementById("nsq").addEventListener("input", drawNs);
+    document.getElementById("nsHead").addEventListener("click", () => {
+      const head = document.getElementById("nsHead");
+      const panel = document.getElementById("nsPanel");
+      panel.hidden = !panel.hidden;
+      head.classList.toggle("open", !panel.hidden);
+    });
     async function load() {
       const res = await fetch("/api/certs");
       ALL = await res.json();
@@ -271,6 +331,8 @@
       document.getElementById("green").textContent = count("green");
       document.getElementById("yellow").textContent = count("yellow");
       document.getElementById("red").textContent = count("red");
+      document.getElementById("nsTotal").textContent = new Set(ALL.map((c) => c.namespace)).size;
+      drawNs();
       setStatus(state.status);
     }
     load();
