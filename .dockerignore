@@ -1,0 +1,11 @@
+.venv/
+.git/
+__pycache__/
+*.pyc
+certs/
+design-samples/
+tests/
+CONTEXT.md
+timesheet.txt
+.env
+*.key
