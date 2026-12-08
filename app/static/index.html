@@ -200,6 +200,15 @@
       );
     }
 
+
+    function drawCards() {
+      const inNs = ALL.filter((c) => state.ns === "all" || c.namespace === state.ns);
+      const count = (b) => inNs.filter((c) => c.badge === b).length;
+      document.getElementById("total").textContent = inNs.length;
+      document.getElementById("green").textContent = count("green");
+      document.getElementById("yellow").textContent = count("yellow");
+      document.getElementById("red").textContent = count("red");
+    }
     function drawTable() {
       const rows = document.getElementById("rows");
       rows.replaceChildren();
@@ -275,6 +284,7 @@
       state.ns = ns;
       state.page = 1;
       drawNs();
+      drawCards();
       drawTable();
     }
     document.querySelectorAll(".stat").forEach((el) => {
@@ -326,12 +336,8 @@
       document.getElementById("hint-green").textContent = `More than ${cfg.warning_days} days left`;
       document.getElementById("hint-yellow").textContent = `${cfg.critical_days} to ${cfg.warning_days} days left`;
       document.getElementById("hint-red").textContent = `Under ${cfg.critical_days} days left, or expired`;
-      const count = (b) => ALL.filter((c) => c.badge === b).length;
-      document.getElementById("total").textContent = ALL.length;
-      document.getElementById("green").textContent = count("green");
-      document.getElementById("yellow").textContent = count("yellow");
-      document.getElementById("red").textContent = count("red");
       document.getElementById("nsTotal").textContent = new Set(ALL.map((c) => c.namespace)).size;
+      drawCards();
       drawNs();
       setStatus(state.status);
     }
