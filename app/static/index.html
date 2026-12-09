@@ -68,6 +68,9 @@
     .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
     .table-card { margin-top: 12px; padding: 0; overflow: hidden; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th[data-key] { cursor: pointer; user-select: none; white-space: nowrap; }
+    th[data-key]:hover { color: var(--text); }
+    th .arrow { color: var(--accent); }
     th {
       text-align: left;
       padding: 12px 10px;
@@ -165,13 +168,13 @@
       <table>
         <thead>
           <tr>
-            <th>Namespace</th>
-            <th>Secret</th>
-            <th>Common name</th>
-            <th>Valid From</th>
-            <th>Valid Until</th>
-            <th>Days left</th>
-            <th>Status</th>
+            <th data-key="namespace">Namespace</th>
+            <th data-key="name">Secret</th>
+            <th data-key="common_name">Common name</th>
+            <th data-key="not_before">Valid From</th>
+            <th data-key="not_after">Valid Until</th>
+            <th data-key="days_left">Days left</th>
+            <th data-key="status">Status</th>
           </tr>
         </thead>
         <tbody id="rows"></tbody>
@@ -197,18 +200,33 @@
   </div>
   <script>
     let ALL = [];
-    const state = { status: "all", ns: "all", q: "", page: 1, pageSize: 5 };
+    const state = { status: "all", ns: "all", q: "", sort: "days_left", dir: 1, page: 1, pageSize: 5 };
 
     const LABELS = { green: "Healthy", yellow: "Expiring", red: "Critical" };
     const label = (c) => (c.badge === "red" && c.days_left < 0 ? "Expired" : LABELS[c.badge]);
 
     function visible() {
       const q = state.q.trim().toLowerCase();
-      return ALL.filter((c) =>
+      const list = ALL.filter((c) =>
         (state.status === "all" || c.badge === state.status) &&
         (state.ns === "all" || c.namespace === state.ns) &&
         (!q || [c.namespace, c.name, c.common_name].some((v) => v.toLowerCase().includes(q)))
       );
+      // "Status" sorts by days left, so the most urgent certificate comes first.
+      const val = (c) => (state.sort === "status" ? c.days_left : c[state.sort]);
+      return list.sort((a, b) => (val(a) > val(b) ? 1 : val(a) < val(b) ? -1 : 0) * state.dir);
+    }
+
+    function drawHead() {
+      document.querySelectorAll("th[data-key]").forEach((th) => {
+        th.querySelector(".arrow")?.remove();
+        if (th.dataset.key === state.sort) {
+          const arrow = document.createElement("span");
+          arrow.className = "arrow";
+          arrow.textContent = state.dir > 0 ? " \u25B2" : " \u25BC";
+          th.appendChild(arrow);
+        }
+      });
     }
 
 
@@ -223,6 +241,7 @@
     function drawTable() {
       const rows = document.getElementById("rows");
       rows.replaceChildren();
+      drawHead();
       const list = visible();
       const pages = Math.max(1, Math.ceil(list.length / state.pageSize));
       state.page = Math.min(state.page, pages);
@@ -342,6 +361,15 @@
     document.getElementById("nextBtn").addEventListener("click", () => {
       state.page += 1;
       drawTable();
+    });
+    document.querySelectorAll("th[data-key]").forEach((th) => {
+      th.addEventListener("click", () => {
+        const key = th.dataset.key;
+        state.dir = state.sort === key ? -state.dir : 1;
+        state.sort = key;
+        state.page = 1;
+        drawTable();
+      });
     });
     document.getElementById("nsq").addEventListener("input", drawNs);
     document.getElementById("q").addEventListener("input", (e) => {
