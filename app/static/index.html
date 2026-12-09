@@ -200,6 +200,7 @@
   </div>
   <script>
     let ALL = [];
+    let loadError = null;
     const state = { status: "all", ns: "all", q: "", sort: "days_left", dir: 1, page: 1, pageSize: 5 };
 
     const LABELS = { green: "Healthy", yellow: "Expiring", red: "Critical" };
@@ -252,7 +253,16 @@
         const td = document.createElement("td");
         td.colSpan = 7;
         td.className = "empty";
-        td.textContent = ALL.length === 0 ? "No TLS certificates found in this cluster." : "No certificates match these filters.";
+        if (loadError) {
+          td.textContent = `Could not load certificates (${loadError}). `;
+          const retry = document.createElement("button");
+          retry.type = "button";
+          retry.textContent = "Retry";
+          retry.addEventListener("click", load);
+          td.appendChild(retry);
+        } else {
+          td.textContent = ALL.length === 0 ? "No TLS certificates found in this cluster." : "No certificates match these filters.";
+        }
         tr.appendChild(td);
         rows.appendChild(tr);
       }
@@ -384,9 +394,23 @@
       head.classList.toggle("open", !panel.hidden);
     });
     async function load() {
-      const res = await fetch("/api/certs");
-      ALL = await res.json();
-      const cfg = await (await fetch("/api/settings")).json();
+      let cfg;
+      try {
+        const res = await fetch("/api/certs");
+        if (!res.ok) throw new Error(`server returned ${res.status}`);
+        ALL = await res.json();
+        const cfgRes = await fetch("/api/settings");
+        if (!cfgRes.ok) throw new Error(`server returned ${cfgRes.status}`);
+        cfg = await cfgRes.json();
+        loadError = null;
+      } catch (err) {
+        ALL = [];
+        loadError = err.message;
+        drawCards();
+        drawNs();
+        setStatus(state.status);
+        return;
+      }
       document.getElementById("hint-green").textContent = `More than ${cfg.warning_days} days left`;
       document.getElementById("hint-yellow").textContent = `${cfg.critical_days} to ${cfg.warning_days} days left`;
       document.getElementById("hint-red").textContent = `Under ${cfg.critical_days} days left, or expired`;
