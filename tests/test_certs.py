@@ -1,4 +1,6 @@
+import base64
 import datetime
+from types import SimpleNamespace
 
 import pytest
 from cryptography import x509
@@ -7,6 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
 from app.certs import badge, parse_certificate
+from app.k8s_client import extract_certs, extract_problems
 
 
 def make_cert_pem(cn, days_valid):
@@ -59,3 +62,33 @@ def test_not_before_is_in_the_past():
     info = parse_certificate(make_cert_pem("demo.example.com", 15))
     assert info.not_before < info.not_after
     assert 364 <= (datetime.datetime.now(datetime.timezone.utc) - info.not_before).days <= 365
+
+
+def make_mock_secret(namespace, name, data):
+    return SimpleNamespace(
+        metadata=SimpleNamespace(namespace=namespace, name=name),
+        data=data,
+    )
+
+
+def test_extract_problems_finds_missing_tls_crt_and_unparseable_cert():
+    valid_pem = make_cert_pem("test.com", 30)
+    valid_b64 = base64.b64encode(valid_pem).decode("utf-8")
+    invalid_b64 = base64.b64encode(b"-----FAKECERT-----").decode("utf-8")
+
+    secrets = [
+        make_mock_secret("app", "valid-cert", {"tls.crt": valid_b64}),
+        make_mock_secret("app", "no-crt", {}),
+        make_mock_secret("app", "broken-cert", {"tls.crt": invalid_b64}),
+    ]
+
+    problems = extract_problems(secrets)
+    assert len(problems) == 2
+    assert problems[0]["name"] == "no-crt"
+    assert problems[0]["problem"] == "Missing tls.crt"
+    assert problems[1]["name"] == "broken-cert"
+    assert problems[1]["problem"] == "Cannot parse certificate"
+
+    certs = extract_certs(secrets)
+    assert len(certs) == 1
+    assert certs[0][1] == "valid-cert"

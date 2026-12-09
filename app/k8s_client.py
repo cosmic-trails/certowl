@@ -45,6 +45,33 @@ def extract_certs(secrets):
     return results
 
 
+def extract_problems(secrets):
+    problems = []
+    for s in secrets:
+        where = f"{s.metadata.namespace}/{s.metadata.name}"
+        crt_b64 = (s.data or {}).get("tls.crt")
+        if not crt_b64:
+            log.warning("%s has no tls.crt", where)
+            problems.append({
+                "namespace": s.metadata.namespace,
+                "name": s.metadata.name,
+                "problem": "Missing tls.crt",
+                "detail": "Secret does not contain a tls.crt entry",
+            })
+            continue
+        try:
+            parse_certificate(base64.b64decode(crt_b64))
+        except ValueError as exc:
+            log.warning("%s: cannot parse certificate (%s)", where, exc)
+            problems.append({
+                "namespace": s.metadata.namespace,
+                "name": s.metadata.name,
+                "problem": "Cannot parse certificate",
+                "detail": f"tls.crt is not a valid PEM certificate: {exc}",
+            })
+    return problems
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
     load_kube_config()

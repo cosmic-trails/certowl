@@ -7,7 +7,7 @@ from kubernetes.client.rest import ApiException
 from pathlib import Path
 from fastapi.responses import FileResponse
 from app.certs import badge
-from app.k8s_client import TLS_SELECTOR, extract_certs, list_tls_secrets, load_kube_config
+from app.k8s_client import TLS_SELECTOR, extract_certs, extract_problems, list_tls_secrets, load_kube_config
 
 log = logging.getLogger("certowl")
 
@@ -60,6 +60,15 @@ def api_certs():
         }
         for ns, name, info in rows
     ]
+
+@app.get("/api/problems")
+def api_problems():
+    try:
+        problems = extract_problems(list_tls_secrets(NAMESPACES))
+    except ApiException as exc:
+        raise HTTPException(status_code=502, detail=f"Kubernetes API error {exc.status}")
+    return problems
+
 
 @app.get("/api/settings")
 def api_settings():
