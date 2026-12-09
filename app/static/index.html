@@ -81,8 +81,8 @@
       letter-spacing: 0.05em;
       border-bottom: 1px solid var(--border);
     }
-    td { padding: 12px 10px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
-    td:nth-child(4), td:nth-child(5), td:nth-child(6) { white-space: nowrap; }
+    td { padding: 12px 10px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; word-break: break-word; }
+    #rows td:nth-child(4), #rows td:nth-child(5), #rows td:nth-child(6) { white-space: nowrap; }
     tr:last-child td { border-bottom: none; }
     tbody tr:hover { background: rgba(0, 0, 0, 0.03); }
     .pill {
@@ -119,7 +119,13 @@
     .nav.open .chev { transform: rotate(90deg); }
     .nav .n { font-size: 12px; color: var(--muted); background: var(--bg); border-radius: 999px; padding: 1px 8px; }
     .nav.active .n { background: #fff; color: var(--accent); }
+    .nav .n.warn { color: var(--red); background: #fee2e2; }
     .nav .soon { font-size: 11px; color: var(--muted); }
+    [hidden] { display: none !important; }
+    aside .brand { cursor: pointer; }
+    .view-header { margin-bottom: 16px; }
+    .view-header h2 { margin: 0 0 4px 0; font-size: 20px; }
+    .view-header p { margin: 0; color: var(--muted); font-size: 13px; }
     .nspanel { margin: 2px 0 6px 12px; padding-left: 8px; border-left: 2px solid var(--border); }
     .nsfilter { width: 100%; margin: 4px 0 6px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 13px; color: var(--text); background: var(--bg); }
     .nslist { max-height: 260px; overflow-y: auto; }
@@ -131,7 +137,7 @@
 <body>
   <div class="layout">
   <aside>
-    <div class="brand">
+    <div class="brand" id="brandHome">
       <span class="logo">🦉</span>
       <div>
         <h1>CertOwl</h1>
@@ -148,60 +154,87 @@
       <div class="nslist" id="navNs"></div>
     </div>
     <h3>Investigate</h3>
-    <button class="nav" type="button"><span>Needs attention</span></button>
+    <button class="nav" id="btnAttention" type="button">
+      <span>Needs attention</span>
+      <span class="n warn" id="attentionCount" hidden>0</span>
+    </button>
     <button class="nav" type="button"><span>Domain Bindings</span><span class="soon">soon</span></button>
     <button class="nav" type="button"><span>Settings</span></button>
   </aside>
   <div class="content">
-  <main>
-    <section class="cards">
-      <div class="card stat" data-status="all"><span class="label">Total certificates</span><span class="value" id="total">–</span></div>
-      <div class="card stat green" data-status="green"><span class="label">Healthy<button class="info" type="button" aria-label="What does Healthy mean?">i</button></span><span class="value" id="green">–</span><div class="popover" id="hint-green" hidden></div></div>
-      <div class="card stat yellow" data-status="yellow"><span class="label">Expiring soon<button class="info" type="button" aria-label="What does Expiring soon mean?">i</button></span><span class="value" id="yellow">–</span><div class="popover" id="hint-yellow" hidden></div></div>
-      <div class="card stat red" data-status="red"><span class="label">Critical or expired<button class="info" type="button" aria-label="What does Critical or expired mean?">i</button></span><span class="value" id="red">–</span><div class="popover" id="hint-red" hidden></div></div>
-    </section>
-    <div class="toolbar">
-      <input id="q" type="search" placeholder="Search namespace, secret or common name...">
-      <span class="count" id="count"></span>
-    </div>
-    <section class="card table-card">
-      <table>
-        <thead>
-          <tr>
-            <th data-key="namespace">Namespace</th>
-            <th data-key="name">Secret</th>
-            <th data-key="common_name">Common name</th>
-            <th data-key="not_before">Valid From</th>
-            <th data-key="not_after">Valid Until</th>
-            <th data-key="days_left">Days left</th>
-            <th data-key="status">Status</th>
-          </tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
-      <div class="pager">
-        <span id="pageInfo">Showing – of –</span>
-        <div class="pager-controls">
-          <label>Rows per page
-            <select id="pageSize">
-              <option selected>5</option>
-              <option>10</option>
-              <option>25</option>
-              <option>50</option>
-            </select>
-          </label>
-          <button id="prevBtn" type="button">Previous</button>
-          <button id="nextBtn" type="button">Next</button>
+    <div id="viewCerts">
+      <main>
+        <section class="cards">
+          <div class="card stat" data-status="all"><span class="label">Total certificates</span><span class="value" id="total">–</span></div>
+          <div class="card stat green" data-status="green"><span class="label">Healthy<button class="info" type="button" aria-label="What does Healthy mean?">i</button></span><span class="value" id="green">–</span><div class="popover" id="hint-green" hidden></div></div>
+          <div class="card stat yellow" data-status="yellow"><span class="label">Expiring soon<button class="info" type="button" aria-label="What does Expiring soon mean?">i</button></span><span class="value" id="yellow">–</span><div class="popover" id="hint-yellow" hidden></div></div>
+          <div class="card stat red" data-status="red"><span class="label">Critical or expired<button class="info" type="button" aria-label="What does Critical or expired mean?">i</button></span><span class="value" id="red">–</span><div class="popover" id="hint-red" hidden></div></div>
+        </section>
+        <div class="toolbar">
+          <input id="q" type="search" placeholder="Search namespace, secret or common name...">
+          <span class="count" id="count"></span>
         </div>
-      </div>
-    </section>
-  </main>
+        <section class="card table-card">
+          <table>
+            <thead>
+              <tr>
+                <th data-key="namespace">Namespace</th>
+                <th data-key="name">Secret</th>
+                <th data-key="common_name">Common name</th>
+                <th data-key="not_before">Valid From</th>
+                <th data-key="not_after">Valid Until</th>
+                <th data-key="days_left">Days left</th>
+                <th data-key="status">Status</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div class="pager">
+            <span id="pageInfo">Showing – of –</span>
+            <div class="pager-controls">
+              <label>Rows per page
+                <select id="pageSize">
+                  <option selected>5</option>
+                  <option>10</option>
+                  <option>25</option>
+                  <option>50</option>
+                </select>
+              </label>
+              <button id="prevBtn" type="button">Previous</button>
+              <button id="nextBtn" type="button">Next</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+    <div id="viewAttention" hidden>
+      <main>
+        <div class="view-header">
+          <h2>Needs attention</h2>
+          <p>TLS Secrets that cannot be parsed or are missing certificate data</p>
+        </div>
+        <section class="card table-card">
+          <table>
+            <thead>
+              <tr>
+                <th>Namespace</th>
+                <th>Secret</th>
+                <th>Problem</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="attentionRows"></tbody>
+          </table>
+        </section>
+      </main>
+    </div>
   </div>
   </div>
   <script>
     let ALL = [];
+    let PROBLEMS = [];
     let loadError = null;
-    const state = { status: "all", ns: "all", q: "", sort: "days_left", dir: 1, page: 1, pageSize: 5 };
+    const state = { view: "certs", status: "all", ns: "all", q: "", sort: "days_left", dir: 1, page: 1, pageSize: 5 };
 
     const LABELS = { green: "Healthy", yellow: "Expiring", red: "Critical" };
     const label = (c) => (c.badge === "red" && c.days_left < 0 ? "Expired" : LABELS[c.badge]);
@@ -333,9 +366,54 @@
     function setNs(ns) {
       state.ns = ns;
       state.page = 1;
+      showView("certs");
       drawNs();
       drawCards();
       drawTable();
+    }
+
+    function showView(view) {
+      state.view = view;
+      document.getElementById("viewCerts").hidden = view !== "certs";
+      document.getElementById("viewAttention").hidden = view !== "attention";
+      document.getElementById("nsHead").classList.toggle("active", view === "certs");
+      document.getElementById("btnAttention").classList.toggle("active", view === "attention");
+    }
+
+    function drawAttention() {
+      const box = document.getElementById("attentionRows");
+      box.replaceChildren();
+      const countBadge = document.getElementById("attentionCount");
+      countBadge.textContent = PROBLEMS.length;
+      countBadge.hidden = PROBLEMS.length === 0;
+
+      if (PROBLEMS.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.className = "empty";
+        td.textContent = "No broken or unparseable Secrets found. All TLS Secrets in this cluster are healthy.";
+        tr.appendChild(td);
+        box.appendChild(tr);
+        return;
+      }
+
+      for (const p of PROBLEMS) {
+        const tr = document.createElement("tr");
+        const nsTd = document.createElement("td");
+        nsTd.textContent = p.namespace;
+        const nameTd = document.createElement("td");
+        nameTd.textContent = p.name;
+        const probTd = document.createElement("td");
+        const pill = document.createElement("span");
+        pill.className = "pill red";
+        pill.textContent = p.problem;
+        probTd.appendChild(pill);
+        const detailTd = document.createElement("td");
+        detailTd.textContent = p.detail;
+        tr.append(nsTd, nameTd, probTd, detailTd);
+        box.appendChild(tr);
+      }
     }
     document.querySelectorAll(".stat").forEach((el) => {
       el.addEventListener("click", () => setStatus(el.dataset.status));
@@ -390,8 +468,28 @@
     document.getElementById("nsHead").addEventListener("click", () => {
       const head = document.getElementById("nsHead");
       const panel = document.getElementById("nsPanel");
-      panel.hidden = !panel.hidden;
-      head.classList.toggle("open", !panel.hidden);
+      if (state.view !== "certs") {
+        showView("certs");
+        panel.hidden = false;
+        head.classList.add("open");
+      } else {
+        panel.hidden = !panel.hidden;
+        head.classList.toggle("open", !panel.hidden);
+      }
+    });
+    document.getElementById("btnAttention").addEventListener("click", () => {
+      showView("attention");
+    });
+    document.getElementById("brandHome").addEventListener("click", () => {
+      state.ns = "all";
+      state.status = "all";
+      state.q = "";
+      document.getElementById("q").value = "";
+      state.page = 1;
+      showView("certs");
+      drawNs();
+      drawCards();
+      drawTable();
     });
     async function load() {
       let cfg;
@@ -399,15 +497,21 @@
         const res = await fetch("/api/certs");
         if (!res.ok) throw new Error(`server returned ${res.status}`);
         ALL = await res.json();
+        const probRes = await fetch("/api/problems");
+        if (probRes.ok) {
+          PROBLEMS = await probRes.json();
+        }
         const cfgRes = await fetch("/api/settings");
         if (!cfgRes.ok) throw new Error(`server returned ${cfgRes.status}`);
         cfg = await cfgRes.json();
         loadError = null;
       } catch (err) {
         ALL = [];
+        PROBLEMS = [];
         loadError = err.message;
         drawCards();
         drawNs();
+        drawAttention();
         setStatus(state.status);
         return;
       }
@@ -417,6 +521,7 @@
       document.getElementById("nsTotal").textContent = new Set(ALL.map((c) => c.namespace)).size;
       drawCards();
       drawNs();
+      drawAttention();
       setStatus(state.status);
     }
     load();
