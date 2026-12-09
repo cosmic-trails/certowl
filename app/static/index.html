@@ -61,7 +61,12 @@
     .stat .info:hover { color: var(--accent); border-color: var(--accent); }
     .popover { position: absolute; top: 44px; left: 16px; right: 16px; z-index: 5; padding: 8px 10px; border-radius: 8px; background: var(--text); color: #fff; font-size: 12px; line-height: 1.4; cursor: default; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
     .popover[hidden] { display: none; }
-    .table-card { margin-top: 24px; padding: 0; overflow: hidden; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
+    .toolbar input { flex: 1; min-width: 220px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; font: inherit; font-size: 14px; color: var(--text); }
+    .toolbar input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px #e8f0ff; }
+    .toolbar .count { color: var(--muted); font-size: 13px; }
+    .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
+    .table-card { margin-top: 12px; padding: 0; overflow: hidden; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th {
       text-align: left;
@@ -152,6 +157,10 @@
       <div class="card stat yellow" data-status="yellow"><span class="label">Expiring soon<button class="info" type="button" aria-label="What does Expiring soon mean?">i</button></span><span class="value" id="yellow">–</span><div class="popover" id="hint-yellow" hidden></div></div>
       <div class="card stat red" data-status="red"><span class="label">Critical or expired<button class="info" type="button" aria-label="What does Critical or expired mean?">i</button></span><span class="value" id="red">–</span><div class="popover" id="hint-red" hidden></div></div>
     </section>
+    <div class="toolbar">
+      <input id="q" type="search" placeholder="Search namespace, secret or common name...">
+      <span class="count" id="count"></span>
+    </div>
     <section class="card table-card">
       <table>
         <thead>
@@ -188,15 +197,17 @@
   </div>
   <script>
     let ALL = [];
-    const state = { status: "all", ns: "all", page: 1, pageSize: 5 };
+    const state = { status: "all", ns: "all", q: "", page: 1, pageSize: 5 };
 
     const LABELS = { green: "Healthy", yellow: "Expiring", red: "Critical" };
     const label = (c) => (c.badge === "red" && c.days_left < 0 ? "Expired" : LABELS[c.badge]);
 
     function visible() {
+      const q = state.q.trim().toLowerCase();
       return ALL.filter((c) =>
         (state.status === "all" || c.badge === state.status) &&
-        (state.ns === "all" || c.namespace === state.ns)
+        (state.ns === "all" || c.namespace === state.ns) &&
+        (!q || [c.namespace, c.name, c.common_name].some((v) => v.toLowerCase().includes(q)))
       );
     }
 
@@ -217,6 +228,15 @@
       state.page = Math.min(state.page, pages);
       const start = (state.page - 1) * state.pageSize;
       const slice = list.slice(start, start + state.pageSize);
+      if (slice.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 7;
+        td.className = "empty";
+        td.textContent = ALL.length === 0 ? "No TLS certificates found in this cluster." : "No certificates match these filters.";
+        tr.appendChild(td);
+        rows.appendChild(tr);
+      }
       for (const c of slice) {
         const tr = document.createElement("tr");
         const cells = [
@@ -244,6 +264,7 @@
       const from = list.length === 0 ? 0 : start + 1;
       const to = start + slice.length;
       document.getElementById("pageInfo").textContent = `Showing ${from} to ${to} of ${list.length}`;
+      document.getElementById("count").textContent = `${list.length} of ${ALL.length} shown`;
       document.getElementById("prevBtn").disabled = state.page <= 1;
       document.getElementById("nextBtn").disabled = state.page >= pages;
     }
@@ -323,6 +344,11 @@
       drawTable();
     });
     document.getElementById("nsq").addEventListener("input", drawNs);
+    document.getElementById("q").addEventListener("input", (e) => {
+      state.q = e.target.value;
+      state.page = 1;
+      drawTable();
+    });
     document.getElementById("nsHead").addEventListener("click", () => {
       const head = document.getElementById("nsHead");
       const panel = document.getElementById("nsPanel");
