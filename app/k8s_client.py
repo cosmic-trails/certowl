@@ -28,6 +28,16 @@ def list_tls_secrets(namespaces=None):
     return secrets
 
 
+def list_ingresses(namespaces=None):
+    net_v1 = client.NetworkingV1Api()
+    if not namespaces:
+        return net_v1.list_ingress_for_all_namespaces().items
+    ingresses = []
+    for ns in namespaces:
+        ingresses += net_v1.list_namespaced_ingress(ns).items
+    return ingresses
+
+
 def extract_certs(secrets):
     results = []
     for s in secrets:
@@ -70,6 +80,41 @@ def extract_problems(secrets):
                 "detail": f"tls.crt is not a valid PEM certificate: {exc}",
             })
     return problems
+
+
+def extract_domain_bindings(secrets, ingresses):
+    usage = {}
+    for ing in ingresses:
+        ns = ing.metadata.namespace
+        ing_name = ing.metadata.name
+        tls_list = (ing.spec and ing.spec.tls) or []
+        for tls in tls_list:
+            sec_name = tls.secret_name
+            if not sec_name:
+                continue
+            key = (ns, sec_name)
+            if key not in usage:
+                usage[key] = {"hosts": set(), "ingresses": set()}
+            usage[key]["ingresses"].add(ing_name)
+            for h in (tls.hosts or []):
+                usage[key]["hosts"].add(h)
+
+    bindings = []
+    for s in secrets:
+        ns = s.metadata.namespace
+        name = s.metadata.name
+        key = (ns, name)
+        info = usage.get(key)
+        hosts = sorted(list(info["hosts"])) if info else []
+        ing_names = sorted(list(info["ingresses"])) if info else []
+        bindings.append({
+            "namespace": ns,
+            "secret_name": name,
+            "hosts": hosts,
+            "ingresses": ing_names,
+            "used": len(ing_names) > 0,
+        })
+    return bindings
 
 
 if __name__ == "__main__":
