@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
 from app.certs import badge, parse_certificate
-from app.k8s_client import extract_certs, extract_problems
+from app.k8s_client import extract_certs, extract_domain_bindings, extract_problems
 
 
 def make_cert_pem(cn, days_valid):
@@ -92,3 +92,44 @@ def test_extract_problems_finds_missing_tls_crt_and_unparseable_cert():
     certs = extract_certs(secrets)
     assert len(certs) == 1
     assert certs[0][1] == "valid-cert"
+
+
+def make_mock_ingress(namespace, name, tls_list):
+    return SimpleNamespace(
+        metadata=SimpleNamespace(namespace=namespace, name=name),
+        spec=SimpleNamespace(
+            tls=[
+                SimpleNamespace(
+                    hosts=t.get("hosts", []),
+                    secret_name=t.get("secret_name"),
+                )
+                for t in tls_list
+            ]
+        ),
+    )
+
+
+def test_extract_domain_bindings():
+    secrets = [
+        make_mock_secret("prod", "web-tls", {}),
+        make_mock_secret("prod", "unused-tls", {}),
+        make_mock_secret("staging", "api-tls", {}),
+    ]
+    ingresses = [
+        make_mock_ingress("prod", "web-ingress", [{"secret_name": "web-tls", "hosts": ["example.com", "www.example.com"]}]),
+        make_mock_ingress("prod", "web-ingress-alt", [{"secret_name": "web-tls", "hosts": ["alt.example.com"]}]),
+        make_mock_ingress("staging", "api-ingress", [{"secret_name": "api-tls", "hosts": ["api.example.com"]}]),
+    ]
+
+    bindings = extract_domain_bindings(secrets, ingresses)
+    assert len(bindings) == 3
+
+    web_binding = next(b for b in bindings if b["secret_name"] == "web-tls")
+    assert web_binding["used"] is True
+    assert web_binding["hosts"] == ["alt.example.com", "example.com", "www.example.com"]
+    assert web_binding["ingresses"] == ["web-ingress", "web-ingress-alt"]
+
+    unused_binding = next(b for b in bindings if b["secret_name"] == "unused-tls")
+    assert unused_binding["used"] is False
+    assert unused_binding["hosts"] == []
+    assert unused_binding["ingresses"] == []

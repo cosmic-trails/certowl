@@ -96,6 +96,8 @@
     .pill.green { color: var(--green); background: rgba(34, 197, 94, 0.12); }
     .pill.yellow { color: var(--yellow); background: rgba(234, 179, 8, 0.12); }
     .pill.red { color: var(--red); background: rgba(239, 68, 68, 0.12); }
+    .pill.gray { color: var(--muted); background: rgba(0, 0, 0, 0.06); }
+    .host-tag { display: inline-block; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; font-size: 12px; margin: 2px 4px 2px 0; font-family: ui-monospace, monospace; }
     .muted { color: var(--muted); }
     .pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
     .pager-controls { display: flex; align-items: center; gap: 10px; }
@@ -158,7 +160,9 @@
       <span>Needs attention</span>
       <span class="n warn" id="attentionCount" hidden>0</span>
     </button>
-    <button class="nav" type="button"><span>Domain Bindings</span><span class="soon">soon</span></button>
+    <button class="nav" id="btnBindings" type="button">
+      <span>Domain Bindings</span>
+    </button>
     <button class="nav" type="button"><span>Settings</span></button>
   </aside>
   <div class="content">
@@ -228,11 +232,34 @@
         </section>
       </main>
     </div>
+    <div id="viewBindings" hidden>
+      <main>
+        <div class="view-header">
+          <h2>Domain Bindings</h2>
+          <p>Mapping of Ingress hostnames and routes to TLS Secrets</p>
+        </div>
+        <section class="card table-card">
+          <table>
+            <thead>
+              <tr>
+                <th>Namespace</th>
+                <th>Secret</th>
+                <th>Bound Hostnames</th>
+                <th>Ingresses</th>
+                <th>Usage</th>
+              </tr>
+            </thead>
+            <tbody id="bindingsRows"></tbody>
+          </table>
+        </section>
+      </main>
+    </div>
   </div>
   </div>
   <script>
     let ALL = [];
     let PROBLEMS = [];
+    let BINDINGS = [];
     let loadError = null;
     const state = { view: "certs", status: "all", ns: "all", q: "", sort: "days_left", dir: 1, page: 1, pageSize: 5 };
 
@@ -376,8 +403,68 @@
       state.view = view;
       document.getElementById("viewCerts").hidden = view !== "certs";
       document.getElementById("viewAttention").hidden = view !== "attention";
+      document.getElementById("viewBindings").hidden = view !== "bindings";
       document.getElementById("nsHead").classList.toggle("active", view === "certs");
       document.getElementById("btnAttention").classList.toggle("active", view === "attention");
+      document.getElementById("btnBindings").classList.toggle("active", view === "bindings");
+    }
+
+    function drawBindings() {
+      const box = document.getElementById("bindingsRows");
+      box.replaceChildren();
+
+      if (BINDINGS.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 5;
+        td.className = "empty";
+        td.textContent = "No TLS Secrets or Domain Bindings found.";
+        tr.appendChild(td);
+        box.appendChild(tr);
+        return;
+      }
+
+      for (const b of BINDINGS) {
+        const tr = document.createElement("tr");
+        const nsTd = document.createElement("td");
+        nsTd.textContent = b.namespace;
+        const nameTd = document.createElement("td");
+        nameTd.textContent = b.secret_name;
+
+        const hostsTd = document.createElement("td");
+        if (b.hosts && b.hosts.length > 0) {
+          for (const h of b.hosts) {
+            const span = document.createElement("span");
+            span.className = "host-tag";
+            span.textContent = h;
+            hostsTd.appendChild(span);
+          }
+        } else {
+          const span = document.createElement("span");
+          span.className = "muted";
+          span.textContent = "–";
+          hostsTd.appendChild(span);
+        }
+
+        const ingTd = document.createElement("td");
+        if (b.ingresses && b.ingresses.length > 0) {
+          ingTd.textContent = b.ingresses.join(", ");
+        } else {
+          const span = document.createElement("span");
+          span.className = "muted";
+          span.textContent = "–";
+          ingTd.appendChild(span);
+        }
+
+        const usageTd = document.createElement("td");
+        const pill = document.createElement("span");
+        pill.className = b.used ? "pill green" : "pill gray";
+        pill.textContent = b.used ? "In use" : "Unreferenced";
+        usageTd.appendChild(pill);
+
+        tr.append(nsTd, nameTd, hostsTd, ingTd, usageTd);
+        box.appendChild(tr);
+      }
     }
 
     function drawAttention() {
@@ -480,6 +567,9 @@
     document.getElementById("btnAttention").addEventListener("click", () => {
       showView("attention");
     });
+    document.getElementById("btnBindings").addEventListener("click", () => {
+      showView("bindings");
+    });
     document.getElementById("brandHome").addEventListener("click", () => {
       state.ns = "all";
       state.status = "all";
@@ -501,6 +591,10 @@
         if (probRes.ok) {
           PROBLEMS = await probRes.json();
         }
+        const bindRes = await fetch("/api/bindings");
+        if (bindRes.ok) {
+          BINDINGS = await bindRes.json();
+        }
         const cfgRes = await fetch("/api/settings");
         if (!cfgRes.ok) throw new Error(`server returned ${cfgRes.status}`);
         cfg = await cfgRes.json();
@@ -508,10 +602,12 @@
       } catch (err) {
         ALL = [];
         PROBLEMS = [];
+        BINDINGS = [];
         loadError = err.message;
         drawCards();
         drawNs();
         drawAttention();
+        drawBindings();
         setStatus(state.status);
         return;
       }
@@ -522,6 +618,7 @@
       drawCards();
       drawNs();
       drawAttention();
+      drawBindings();
       setStatus(state.status);
     }
     load();
