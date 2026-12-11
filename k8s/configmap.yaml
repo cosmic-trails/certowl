@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: certowl-config
+  namespace: certowl
+  labels:
+    app.kubernetes.io/name: certowl
+data:
+  # Days before certificate expiry to flag as warning (yellow)
+  EXPIRY_WARNING_DAYS: "30"
+  # Days before certificate expiry to flag as critical (red)
+  EXPIRY_CRITICAL_DAYS: "7"
+  # Comma-separated namespaces to watch (leave empty to watch all cluster namespaces)
+  WATCH_NAMESPACES: ""
+  # Interval in minutes between background certificate expiry scans
+  ALERT_CHECK_MINUTES: "60"
