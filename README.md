@@ -98,6 +98,44 @@ pytest -v
 
 ---
 
+## 🐳 Containerization (Build & Push Image)
+
+CertOwl includes a lightweight, secure [`Dockerfile`](Dockerfile) based on `python:3.12-slim` running as a non-root user (`UID 10001`).
+
+### 1. Build the Docker Image
+```bash
+docker build -t certowl:latest .
+```
+
+### 2. Test Running via Docker Locally
+To run the container locally with your host's Kubernetes configuration:
+```bash
+docker run -d \
+  --name certowl \
+  -p 8000:8000 \
+  -v ~/.kube/config:/srv/.kube/config:ro \
+  -e KUBECONFIG=/srv/.kube/config \
+  certowl:latest
+```
+Open [http://localhost:8000](http://localhost:8000) to view the dashboard.
+
+### 3. Tag and Push to Container Registry
+Tag the image for your registry (Docker Hub, GitHub Packages `ghcr.io`, or cloud registry) and push:
+
+**Docker Hub:**
+```bash
+docker tag certowl:latest <dockerhub-username>/certowl:v1.0.0
+docker push <dockerhub-username>/certowl:v1.0.0
+```
+
+**GitHub Container Registry (GHCR):**
+```bash
+docker tag certowl:latest ghcr.io/<github-username>/certowl:v1.0.0
+docker push ghcr.io/<github-username>/certowl:v1.0.0
+```
+
+---
+
 ## ☸️ Kubernetes Deployment
 
 Production-grade Kubernetes manifests are provided in the [`k8s/`](k8s/) directory.
@@ -180,7 +218,25 @@ spec:
                   name: http
 ```
 
-### 4. Deploy to Cluster
+### 4. Update Deployment Image (`k8s/deployment.yaml`)
+
+Update the container image in [`k8s/deployment.yaml`](k8s/deployment.yaml) to point to your published registry image:
+
+```yaml
+spec:
+  template:
+    spec:
+      containers:
+        - name: certowl
+          image: ghcr.io/<github-username>/certowl:v1.0.0  # or <dockerhub-username>/certowl:v1.0.0
+```
+
+*Or update it on the fly using Kustomize:*
+```bash
+cd k8s && kustomize edit set image certowl=ghcr.io/<github-username>/certowl:v1.0.0 && cd ..
+```
+
+### 5. Deploy to Cluster
 
 Deploy all manifests using Kustomize:
 
@@ -194,7 +250,7 @@ kubectl get pods,svc,ingress -n certowl
 kubectl logs -n certowl -l app.kubernetes.io/name=certowl
 ```
 
-### 5. Accessing the Dashboard
+### 6. Accessing the Dashboard
 
 - **Via Ingress Domain:** Navigate to `https://certowl.your-cluster-domain.com` in your browser.
 - **Via Port-Forward (Direct/Internal access):**
