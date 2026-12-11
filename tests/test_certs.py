@@ -10,6 +10,7 @@ from cryptography.x509.oid import NameOID
 
 from app.certs import badge, parse_certificate
 from app.k8s_client import extract_certs, extract_domain_bindings, extract_problems
+from app.main import get_client_ip
 
 
 def make_cert_pem(cn, days_valid):
@@ -133,3 +134,35 @@ def test_extract_domain_bindings():
     assert unused_binding["used"] is False
     assert unused_binding["hosts"] == []
     assert unused_binding["ingresses"] == []
+
+
+def test_get_client_ip_forwarded_for():
+    req = SimpleNamespace(
+        headers={"x-forwarded-for": "203.0.113.195, 70.41.3.18"},
+        client=SimpleNamespace(host="10.0.0.1"),
+    )
+    assert get_client_ip(req) == "203.0.113.195"
+
+
+def test_get_client_ip_real_ip():
+    req = SimpleNamespace(
+        headers={"x-real-ip": "198.51.100.1"},
+        client=SimpleNamespace(host="10.0.0.1"),
+    )
+    assert get_client_ip(req) == "198.51.100.1"
+
+
+def test_get_client_ip_direct_client():
+    req = SimpleNamespace(
+        headers={},
+        client=SimpleNamespace(host="192.168.1.50"),
+    )
+    assert get_client_ip(req) == "192.168.1.50"
+
+
+def test_get_client_ip_unknown():
+    req = SimpleNamespace(
+        headers={},
+        client=None,
+    )
+    assert get_client_ip(req) == "unknown"
