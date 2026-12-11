@@ -57,10 +57,13 @@
     .stat:hover { border-color: #c5d1ea; }
     .stat.active { border-color: var(--accent); box-shadow: 0 0 0 3px #e8f0ff; }
     .stat { position: relative; }
-    .stat .info { margin-left: 6px; width: 16px; height: 16px; padding: 0; border: 1px solid var(--muted); border-radius: 50%; background: none; color: var(--muted); font: italic 700 11px/1 Georgia, serif; cursor: pointer; vertical-align: middle; }
-    .stat .info:hover { color: var(--accent); border-color: var(--accent); }
+    .info { display: inline-flex; align-items: center; justify-content: center; margin-left: 6px; width: 16px; height: 16px; padding: 0; border: 1px solid var(--muted); border-radius: 50%; background: none; color: var(--muted); font: italic 700 11px/1 Georgia, serif; cursor: pointer; vertical-align: middle; }
+    .info:hover { color: var(--accent); border-color: var(--accent); }
     .popover { position: absolute; top: 44px; left: 16px; right: 16px; z-index: 5; padding: 8px 10px; border-radius: 8px; background: var(--text); color: #fff; font-size: 12px; line-height: 1.4; cursor: default; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18); }
     .popover[hidden] { display: none; }
+    th { position: relative; }
+    th .popover { top: calc(100% + 6px); left: 0; right: auto; min-width: 220px; max-width: 280px; z-index: 20; font-weight: normal; text-transform: none; letter-spacing: normal; white-space: normal; }
+    th .info { width: 15px; height: 15px; font-size: 10px; margin-left: 4px; }
     .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
     .toolbar input { flex: 1; min-width: 220px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; font: inherit; font-size: 14px; color: var(--text); }
     .toolbar input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px #e8f0ff; }
@@ -262,9 +265,21 @@
               <tr>
                 <th>Namespace</th>
                 <th>Secret</th>
-                <th>Bound Hostnames</th>
-                <th>Ingresses</th>
-                <th>Usage</th>
+                <th>
+                  Bound Hostnames
+                  <button class="info" type="button" aria-label="What are Bound Hostnames?">i</button>
+                  <div class="popover" hidden>Domain names configured in Ingress <code>spec.tls[].hosts</code> that actively serve traffic with this certificate.</div>
+                </th>
+                <th>
+                  Ingresses
+                  <button class="info" type="button" aria-label="What are Ingresses?">i</button>
+                  <div class="popover" hidden>Ingress resources in this namespace referencing this Secret in <code>spec.tls[].secretName</code>.</div>
+                </th>
+                <th>
+                  Usage
+                  <button class="info" type="button" aria-label="What is Usage?">i</button>
+                  <div class="popover" hidden><b>In use</b>: actively referenced by an Ingress.<br><b>Unreferenced</b>: no Ingress in this namespace uses this Secret.</div>
+                </th>
               </tr>
             </thead>
             <tbody id="bindingsRows"></tbody>
@@ -595,7 +610,9 @@
     document.querySelectorAll(".info").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         e.stopPropagation();
-        const pop = btn.closest(".stat").querySelector(".popover");
+        const container = btn.closest(".stat") || btn.closest("th");
+        const pop = container ? container.querySelector(".popover") : null;
+        if (!pop) return;
         const wasHidden = pop.hidden;
         closePopovers();
         pop.hidden = !wasHidden;
