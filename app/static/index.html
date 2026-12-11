@@ -99,6 +99,10 @@
     .pill.gray { color: var(--muted); background: rgba(0, 0, 0, 0.06); }
     .host-tag { display: inline-block; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px; font-size: 12px; margin: 2px 4px 2px 0; font-family: ui-monospace, monospace; }
     .muted { color: var(--muted); }
+    .panel { max-width: 760px; padding: 24px; }
+    .panel-desc { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+    .panel .row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--border); font-size: 14px; }
+    .code-tag { background: var(--bg); padding: 2px 6px; border-radius: 6px; font-size: 12px; border: 1px solid var(--border); font-family: ui-monospace, monospace; margin-left: 6px; color: var(--muted); }
     .pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
     .pager-controls { display: flex; align-items: center; gap: 10px; }
     .pager select, .pager button { font: inherit; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); }
@@ -163,7 +167,7 @@
     <button class="nav" id="btnBindings" type="button">
       <span>Domain Bindings</span>
     </button>
-    <button class="nav" type="button"><span>Settings</span></button>
+    <button class="nav" id="btnSettings" type="button"><span>Settings</span></button>
   </aside>
   <div class="content">
     <div id="viewCerts">
@@ -251,6 +255,37 @@
             </thead>
             <tbody id="bindingsRows"></tbody>
           </table>
+        </section>
+      </main>
+    </div>
+    <div id="viewSettings" hidden>
+      <main>
+        <div class="view-header">
+          <h2>Settings</h2>
+          <p>Active runtime configuration and alert channels</p>
+        </div>
+        <section class="card panel">
+          <p class="panel-desc">Thresholds and watched namespaces configured for this CertOwl instance via ConfigMap and environment variables.</p>
+          <div class="row">
+            <span>Warning threshold</span>
+            <span><b id="cfgWarningDays">30</b> days <code class="code-tag">EXPIRY_WARNING_DAYS</code></span>
+          </div>
+          <div class="row">
+            <span>Critical threshold</span>
+            <span><b id="cfgCriticalDays">7</b> days <code class="code-tag">EXPIRY_CRITICAL_DAYS</code></span>
+          </div>
+          <div class="row">
+            <span>Watched namespaces</span>
+            <span><b id="cfgWatchedNs">All</b> <code class="code-tag">WATCH_NAMESPACES</code></span>
+          </div>
+          <div class="row">
+            <span>Slack alerts</span>
+            <span id="cfgSlack"><span class="pill gray">Not configured</span></span>
+          </div>
+          <div class="row">
+            <span>Email alerts</span>
+            <span id="cfgEmail"><span class="pill gray">Not configured</span></span>
+          </div>
         </section>
       </main>
     </div>
@@ -404,9 +439,11 @@
       document.getElementById("viewCerts").hidden = view !== "certs";
       document.getElementById("viewAttention").hidden = view !== "attention";
       document.getElementById("viewBindings").hidden = view !== "bindings";
+      document.getElementById("viewSettings").hidden = view !== "settings";
       document.getElementById("nsHead").classList.toggle("active", view === "certs");
       document.getElementById("btnAttention").classList.toggle("active", view === "attention");
       document.getElementById("btnBindings").classList.toggle("active", view === "bindings");
+      document.getElementById("btnSettings").classList.toggle("active", view === "settings");
     }
 
     function drawBindings() {
@@ -570,6 +607,9 @@
     document.getElementById("btnBindings").addEventListener("click", () => {
       showView("bindings");
     });
+    document.getElementById("btnSettings").addEventListener("click", () => {
+      showView("settings");
+    });
     document.getElementById("brandHome").addEventListener("click", () => {
       state.ns = "all";
       state.status = "all";
@@ -615,6 +655,27 @@
       document.getElementById("hint-yellow").textContent = `${cfg.critical_days} to ${cfg.warning_days} days left`;
       document.getElementById("hint-red").textContent = `Under ${cfg.critical_days} days left, or expired`;
       document.getElementById("nsTotal").textContent = new Set(ALL.map((c) => c.namespace)).size;
+
+      document.getElementById("cfgWarningDays").textContent = cfg.warning_days;
+      document.getElementById("cfgCriticalDays").textContent = cfg.critical_days;
+      document.getElementById("cfgWatchedNs").textContent = Array.isArray(cfg.watched_namespaces)
+        ? cfg.watched_namespaces.join(", ")
+        : (cfg.watched_namespaces === "all" ? "All" : cfg.watched_namespaces);
+
+      const slackEl = document.getElementById("cfgSlack");
+      slackEl.replaceChildren();
+      const slackPill = document.createElement("span");
+      slackPill.className = cfg.slack_configured ? "pill green" : "pill gray";
+      slackPill.textContent = cfg.slack_configured ? "Configured" : "Not configured";
+      slackEl.appendChild(slackPill);
+
+      const emailEl = document.getElementById("cfgEmail");
+      emailEl.replaceChildren();
+      const emailPill = document.createElement("span");
+      emailPill.className = cfg.email_configured ? "pill green" : "pill gray";
+      emailPill.textContent = cfg.email_configured ? "Configured" : "Not configured";
+      emailEl.appendChild(emailPill);
+
       drawCards();
       drawNs();
       drawAttention();
