@@ -63,7 +63,7 @@ A lightweight, zero-dependency frontend dashboard and sentinel designed to watch
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/your-username/certowl.git
+   git clone [https://github.com/your-username/certowl.git](https://github.ibm.com/mkulamar/certowl.git)
    cd certowl
    ```
 
