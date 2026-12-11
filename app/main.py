@@ -90,7 +90,13 @@ def api_bindings():
 
 @app.get("/api/settings")
 def api_settings():
-    return {"warning_days": WARN_DAYS, "critical_days": CRITICAL_DAYS}
+    return {
+        "warning_days": WARN_DAYS,
+        "critical_days": CRITICAL_DAYS,
+        "watched_namespaces": NAMESPACES if NAMESPACES else "all",
+        "slack_configured": bool(os.getenv("SLACK_WEBHOOK_URL")),
+        "email_configured": bool(os.getenv("SMTP_HOST")),
+    }
 
 STATIC_DIR = Path(__file__).parent / "static"
 
