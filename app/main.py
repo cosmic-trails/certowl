@@ -1,12 +1,15 @@
+import asyncio
 import logging
 import os
 import time
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse
 from kubernetes import client
 from kubernetes.client.rest import ApiException
-from pathlib import Path
-from fastapi.responses import FileResponse
+
+from app.alerts import alert_manager, get_alert_config
 from app.certs import badge
 from app.k8s_client import (
     TLS_SELECTOR,
@@ -68,6 +71,20 @@ async def log_requests(request: Request, call_next):
         raise
 
 
+async def periodic_cert_check():
+    cfg = get_alert_config()
+    interval_sec = max(60, cfg["check_minutes"] * 60)
+    while True:
+        try:
+            certs = api_certs()
+            count = alert_manager.check_and_notify(certs)
+            if count > 0:
+                log.info("Sent %d certificate expiry alerts", count)
+        except Exception as exc:
+            log.warning("Periodic certificate alert check failed: %s", exc)
+        await asyncio.sleep(interval_sec)
+
+
 @app.on_event("startup")
 def startup():
     logging.basicConfig(
@@ -76,6 +93,10 @@ def startup():
         datefmt="%Y-%m-%d %H:%M:%S",
     )
     load_kube_config()
+    try:
+        asyncio.create_task(periodic_cert_check())
+    except RuntimeError:
+        pass
 
 
 @app.get("/healthz")
@@ -132,6 +153,11 @@ def api_bindings():
         return extract_domain_bindings(secrets, ingresses)
     except ApiException as exc:
         raise HTTPException(status_code=502, detail=f"Kubernetes API error {exc.status}")
+
+
+@app.post("/api/alerts/test")
+def api_test_alert():
+    return alert_manager.send_test_alert()
 
 
 @app.get("/api/settings")
