@@ -1,0 +1,25 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: certowl
+  namespace: certowl
+  labels:
+    app.kubernetes.io/name: certowl
+  annotations:
+    kubernetes.io/ingress.class: public-iks-k8s-nginx
+spec:
+  tls:
+    - hosts:
+        - certowl.example.com
+      secretName: certowl-tls
+  rules:
+    - host: certowl.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: certowl
+                port:
+                  name: http
