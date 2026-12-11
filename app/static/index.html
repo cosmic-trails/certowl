@@ -264,6 +264,21 @@
             </thead>
             <tbody id="bindingsRows"></tbody>
           </table>
+          <div class="pager">
+            <span id="bindPageInfo">Showing – of –</span>
+            <div class="pager-controls">
+              <label>Rows per page
+                <select id="bindPageSize">
+                  <option selected>5</option>
+                  <option>10</option>
+                  <option>25</option>
+                  <option>50</option>
+                </select>
+              </label>
+              <button id="bindPrevBtn" type="button">Previous</button>
+              <button id="bindNextBtn" type="button">Next</button>
+            </div>
+          </div>
         </section>
       </main>
     </div>
@@ -305,7 +320,7 @@
     let PROBLEMS = [];
     let BINDINGS = [];
     let loadError = null;
-    const state = { view: "certs", status: "all", ns: "all", q: "", sort: "days_left", dir: 1, page: 1, pageSize: 5 };
+    const state = { view: "certs", status: "all", ns: "all", q: "", sort: "days_left", dir: 1, page: 1, pageSize: 5, bindPage: 1, bindPageSize: 5 };
 
     const LABELS = { green: "Healthy", yellow: "Expiring", red: "Critical" };
     const label = (c) => (c.badge === "red" && c.days_left < 0 ? "Expired" : LABELS[c.badge]);
@@ -459,7 +474,13 @@
       const box = document.getElementById("bindingsRows");
       box.replaceChildren();
 
-      if (BINDINGS.length === 0) {
+      const total = BINDINGS.length;
+      const pages = Math.max(1, Math.ceil(total / state.bindPageSize));
+      state.bindPage = Math.min(state.bindPage, pages);
+      const start = (state.bindPage - 1) * state.bindPageSize;
+      const slice = BINDINGS.slice(start, start + state.bindPageSize);
+
+      if (slice.length === 0) {
         const tr = document.createElement("tr");
         const td = document.createElement("td");
         td.colSpan = 5;
@@ -467,10 +488,13 @@
         td.textContent = "No TLS Secrets or Domain Bindings found.";
         tr.appendChild(td);
         box.appendChild(tr);
+        document.getElementById("bindPageInfo").textContent = "Showing 0 of 0";
+        document.getElementById("bindPrevBtn").disabled = true;
+        document.getElementById("bindNextBtn").disabled = true;
         return;
       }
 
-      for (const b of BINDINGS) {
+      for (const b of slice) {
         const tr = document.createElement("tr");
         const nsTd = document.createElement("td");
         nsTd.textContent = b.namespace;
@@ -511,6 +535,11 @@
         tr.append(nsTd, nameTd, hostsTd, ingTd, usageTd);
         box.appendChild(tr);
       }
+
+      const end = Math.min(start + state.bindPageSize, total);
+      document.getElementById("bindPageInfo").textContent = `Showing ${start + 1} to ${end} of ${total}`;
+      document.getElementById("bindPrevBtn").disabled = state.bindPage <= 1;
+      document.getElementById("bindNextBtn").disabled = state.bindPage >= pages;
     }
 
     function drawAttention() {
@@ -582,6 +611,19 @@
     document.getElementById("nextBtn").addEventListener("click", () => {
       state.page += 1;
       drawTable();
+    });
+    document.getElementById("bindPageSize").addEventListener("change", (e) => {
+      state.bindPageSize = Number(e.target.value);
+      state.bindPage = 1;
+      drawBindings();
+    });
+    document.getElementById("bindPrevBtn").addEventListener("click", () => {
+      state.bindPage -= 1;
+      drawBindings();
+    });
+    document.getElementById("bindNextBtn").addEventListener("click", () => {
+      state.bindPage += 1;
+      drawBindings();
     });
     document.querySelectorAll("th[data-key]").forEach((th) => {
       th.addEventListener("click", () => {
