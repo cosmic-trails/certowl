@@ -1,7 +1,8 @@
 import logging
 import os
+import time
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from kubernetes import client
 from kubernetes.client.rest import ApiException
 from pathlib import Path
@@ -26,9 +27,54 @@ NAMESPACES = [n.strip() for n in os.getenv("WATCH_NAMESPACES", "").split(",") if
 app = FastAPI(title="CertOwl")
 
 
+def get_client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    real_ip = request.headers.get("x-real-ip")
+    if real_ip:
+        return real_ip.strip()
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    start = time.perf_counter()
+    ip = get_client_ip(request)
+    try:
+        response = await call_next(request)
+        duration_ms = (time.perf_counter() - start) * 1000
+        log.info(
+            "[access] ip=%s method=%s path=%s status=%d duration=%.2fms",
+            ip,
+            request.method,
+            request.url.path,
+            response.status_code,
+            duration_ms,
+        )
+        return response
+    except Exception as exc:
+        duration_ms = (time.perf_counter() - start) * 1000
+        log.exception(
+            "[error] ip=%s method=%s path=%s failed duration=%.2fms error=%s",
+            ip,
+            request.method,
+            request.url.path,
+            duration_ms,
+            exc,
+        )
+        raise
+
+
 @app.on_event("startup")
 def startup():
-    logging.basicConfig(level=logging.INFO)
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] [%(name)s] %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
     load_kube_config()
 
 
