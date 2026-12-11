@@ -103,6 +103,11 @@
     .panel-desc { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
     .panel .row { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--border); font-size: 14px; }
     .code-tag { background: var(--bg); padding: 2px 6px; border-radius: 6px; font-size: 12px; border: 1px solid var(--border); font-family: ui-monospace, monospace; margin-left: 6px; color: var(--muted); }
+    .test-alert-section { margin-top: 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .btn-primary { background: var(--accent); color: #fff; border: 0; padding: 8px 16px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .test-result { font-size: 13px; color: var(--muted); }
     .pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
     .pager-controls { display: flex; align-items: center; gap: 10px; }
     .pager select, .pager button { font: inherit; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); }
@@ -309,6 +314,10 @@
           <div class="row">
             <span>Email alerts</span>
             <span id="cfgEmail"><span class="pill gray">Not configured</span></span>
+          </div>
+          <div class="test-alert-section">
+            <button type="button" id="btnTestAlert" class="btn-primary">Send test alert</button>
+            <span id="testAlertResult" class="test-result"></span>
           </div>
         </section>
       </main>
@@ -660,6 +669,24 @@
     });
     document.getElementById("btnSettings").addEventListener("click", () => {
       showView("settings");
+    });
+    document.getElementById("btnTestAlert").addEventListener("click", async () => {
+      const btn = document.getElementById("btnTestAlert");
+      const resEl = document.getElementById("testAlertResult");
+      btn.disabled = true;
+      resEl.textContent = "Sending test alert...";
+      try {
+        const resp = await fetch("/api/alerts/test", { method: "POST" });
+        const data = await resp.json();
+        const parts = [];
+        if (data.slack) parts.push(`Slack: ${data.slack.message}`);
+        if (data.email) parts.push(`Email: ${data.email.message}`);
+        resEl.textContent = parts.join(" | ");
+      } catch (err) {
+        resEl.textContent = `Error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
     });
     document.getElementById("btnRefresh").addEventListener("click", () => {
       load();
